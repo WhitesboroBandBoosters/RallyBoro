@@ -17,4 +17,4 @@ done
 [ "$ready" = true ] || { echo 'UI test server timed out.' >&2;exit 1; }
 export PATH="$(pwd)/target/frontend-tools/node:$PATH"
 cd frontend
-RALLYBORO_TEST_BASE_URL=http://127.0.0.1:18080 RALLYBORO_TEST_CREDENTIALS_FILE=../target/ui-credentials npm run test:e2e
+RALLYBORO_TEST_BASE_URL=http://127.0.0.1:18080 RALLYBORO_TEST_CREDENTIALS_FILE=../target/ui-credentials npm run test:e2e -- "$@"

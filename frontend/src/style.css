@@ -756,3 +756,13 @@ button:focus-visible {
     overflow-y: auto;
   }
 }
+
+.public-content {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.public-browse-link {
+  display: block;
+  padding: 1rem;
+  text-align: center;
+}

@@ -1,6 +1,10 @@
 type Query {
   appInfo: AppInfo!
   viewer: Viewer!
+  "Listed PUBLIC events in this deployment. Dates are inclusive; near searches sort by distance."
+  publicEvents(input: PublicSearchInput!, first: Int! = 12, offset: Int! = 0): PublicEventPage!
+  "Public link detail, including unlisted public events. Never contains participant identities."
+  publicEvent(id: ID!): PublicEvent!
   events(organizationId: ID!, first: Int! = 25, offset: Int! = 0): EventPage!
   event(id: ID!): Event!
   signupGuidance(eventId: ID!): [SignupGuidance!]!
@@ -35,7 +39,7 @@ type Mutation {
   createAgentToken(organizationId: ID!, name: String!, writeEnabled: Boolean!): TokenGrant!
   revokeAgentToken(id: ID!): Boolean!
 }
-type AppInfo { name: String!, stage: String! }
+type AppInfo { name: String!, stage: String!, publicDiscoveryEnabled: Boolean! }
 type Viewer { id: ID!, displayName: String!, memberships: [Membership!]! }
 type Membership { organizationId: ID!, organizationName: String!, role: Role! @deprecated(reason: "Use scoped canManage/canOrganize permissions."), canManage: Boolean!, canOrganize: Boolean! }
 enum Role { ORGANIZER VOLUNTEER }
@@ -44,7 +48,7 @@ enum RegistrationStatus { CONFIRMED CANCELLED }
 type EventPage { items: [Event!]!, total: Int! }
 type Event {
   id: ID!, organizationId: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!,
-  visibility: Visibility!, signupOpen: Boolean!, revision: Int!, canManage: Boolean!, jobs: [Job!]!
+  visibility: Visibility!, signupOpen: Boolean!, revision: Int!, canManage: Boolean!, latitude: Float, longitude: Float, discoverable: Boolean!, jobs: [Job!]!
 }
 type Job { id: ID!, eventId: ID!, name: String!, description: String!, eligibility: String!, shifts: [Shift!]! }
 type Shift { id: ID!, jobId: ID!, startsAt: String!, endsAt: String!, capacity: Int!, filled: Int!, remaining: Int! }
@@ -56,7 +60,7 @@ type AgentToken { id: ID!, name: String!, organizationId: ID!, writeEnabled: Boo
 type TokenGrant { token: String!, details: AgentToken! }
 input EventInput {
   id: ID, organizationId: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!,
-  visibility: Visibility!, signupOpen: Boolean!, revision: Int
+  visibility: Visibility!, signupOpen: Boolean!, revision: Int, latitude: Float, longitude: Float, discoverable: Boolean! = false
 }
 input JobInput { id: ID, eventId: ID!, name: String!, description: String!, eligibility: String! }
 input ShiftInput { id: ID, jobId: ID!, startsAt: String!, endsAt: String!, capacity: Int! }
@@ -66,3 +70,9 @@ type Organization { id: ID!, name: String! }
 type Invitation { id: ID!, organizationId: ID!, organizationName: String!, canManage: Boolean!, canOrganize: Boolean!, eventId: ID, expiresAt: String!, status: String! }
 type InvitationGrant { token: String!, invitation: Invitation! }
 type AccessAudit { id: ID!, actorName: String!, action: String!, targetId: ID, createdAt: String! }
+
+"Coordinates are optional as a pair. A proximity search requires radiusKm (0.1–500). No location is stored."
+input PublicSearchInput { fromDate: String!, throughDate: String!, latitude: Float, longitude: Float, radiusKm: Float }
+type PublicEventPage { items: [PublicEventSummary!]!, total: Int! }
+type PublicEventSummary { id: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!, organizationName: String!, signupOpen: Boolean!, distanceKm: Float }
+type PublicEvent { id: ID!, organizationId: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!, organizationName: String!, signupOpen: Boolean!, jobs: [Job!]! }

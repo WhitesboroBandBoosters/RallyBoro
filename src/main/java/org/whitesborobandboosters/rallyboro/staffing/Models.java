@@ -16,12 +16,44 @@ public final class Models {
       String timezone,
       String visibility,
       boolean signupOpen,
-      Integer revision) {}
+      Integer revision,
+      Double latitude,
+      Double longitude,
+      boolean discoverable) {
+    public EventInput(
+        UUID id,
+        UUID organizationId,
+        String title,
+        String description,
+        String location,
+        String eventDate,
+        String timezone,
+        String visibility,
+        boolean signupOpen,
+        Integer revision) {
+      this(
+          id,
+          organizationId,
+          title,
+          description,
+          location,
+          eventDate,
+          timezone,
+          visibility,
+          signupOpen,
+          revision,
+          null,
+          null,
+          false);
+    }
+  }
 
   public record JobInput(
       UUID id, UUID eventId, String name, String description, String eligibility) {}
 
   public record ShiftInput(UUID id, UUID jobId, String startsAt, String endsAt, int capacity) {}
+
+  public record AppInfo(String name, String stage, boolean publicDiscoveryEnabled) {}
 
   public record Viewer(UUID id, String displayName, List<Membership> memberships) {}
 
@@ -49,6 +81,37 @@ public final class Models {
       boolean signupOpen,
       int revision,
       boolean canManage,
+      Double latitude,
+      Double longitude,
+      boolean discoverable,
+      List<JobData> jobs) {}
+
+  public record PublicSearchInput(
+      String fromDate, String throughDate, Double latitude, Double longitude, Double radiusKm) {}
+
+  public record PublicEventSummary(
+      UUID id,
+      String title,
+      String description,
+      String location,
+      String eventDate,
+      String timezone,
+      String organizationName,
+      boolean signupOpen,
+      Double distanceKm) {}
+
+  public record PublicEventPage(List<PublicEventSummary> items, int total) {}
+
+  public record PublicEventData(
+      UUID id,
+      UUID organizationId,
+      String title,
+      String description,
+      String location,
+      String eventDate,
+      String timezone,
+      String organizationName,
+      boolean signupOpen,
       List<JobData> jobs) {}
 
   public record JobData(

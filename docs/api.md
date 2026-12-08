@@ -20,7 +20,8 @@ An authenticated browser user can create a scoped seven-day agent token under Ac
 | Organizations | `createOrganization`, `setMembershipPermissions`, `removeMember` (browser session) |
 | Invitations | `createInvitation`, `invitation`, `acceptInvitation`, `organizationInvitations`, `revokeInvitation` (browser session) |
 | Scoped event access | `eventManagers`, `setEventManager`, `organizationAudit` (organization manager browser session) |
-| Discovery | `appInfo` (non-sensitive), `viewer` (own identity and memberships) |
+| Public discovery | `publicEvents`, `publicEvent`, `appInfo` (no account required) |
+| Own identity | `viewer` (own identity and memberships) |
 | Events | `events`, `event`, `saveEvent` |
 | Staffing structure | `saveJob`, `saveShift` |
 | Participation | `signupGuidance`, `signup`, `myRegistrations`, `cancelRegistration` |
@@ -58,3 +59,24 @@ See [pilot decisions](decisions/003-staffing-pilot.md) for event visibility, edi
 ## HTTP diagnostics and UI
 
 `GET /` and event/registration deep links serve the interactive React client. `GET /api/v1/status` returns non-sensitive application identification; it is not a REST staffing API. Aggregate `/actuator/health`, `/actuator/health/readiness`, and `/actuator/health/liveness` remain available without component details. Readiness includes database connectivity. Other Actuator endpoints are not exposed. No fixture HTTP endpoint exists.
+
+## Public event browsing and proximity search
+
+`publicEvents(input: PublicSearchInput!, first: Int = 12, offset: Int = 0)` returns only PUBLIC events explicitly opted into discovery. `publicEvent(id: ID!)` also permits PUBLIC unlisted links. Neither query requires login or exposes participant identities; missing/private/hidden detail returns the same `NOT_FOUND` response. Cookie clients still obtain CSRF from `/auth/csrf`. Existing authenticated staffing and signup checks remain unchanged.
+
+```graphql
+query Nearby($input: PublicSearchInput!, $offset: Int!) {
+  publicEvents(input: $input, first: 12, offset: $offset) {
+    total
+    items { id title organizationName location eventDate timezone signupOpen distanceKm }
+  }
+}
+```
+
+For example, pass `input: {fromDate: "2026-12-07", throughDate: "2027-03-07", latitude: 33.65, longitude: -96.91, radiusKm: 40}` and `offset: 0` as GraphQL variables. Dates are inclusive event dates, not UTC shift instants. A date window can span at most 366 days; pages accept first 1–50 and offset 0–10000. Omit coordinates and radius together for chronological browsing, or supply both coordinates and radius 0.1–500 km for nearest-first results. Equal-distance matches sort by date and ID. Events without coordinates cannot match distance searches. Distances are approximate straight-line kilometers. Counts use the same filters as results.
+
+`EventInput` adds optional paired `latitude`/`longitude` and `discoverable` (default false). Listing requires PUBLIC visibility, independent of `signupOpen`. Existing events migrate to unlisted. Public DTOs omit exact venue coordinates; authorized event views retain them for editing. Organizers must publish only suitable venue locations. Client search positions are not stored. See [decision 006](decisions/006-public-event-discovery.md) for privacy and deployment boundaries.
+
+`/discover` and `/public/events/:id` are anonymous responsive UI routes. When discovery is enabled, the signed-out root opens discovery; `/login` and protected event links continue to support account login. There is no geocoding service, map, or cross-deployment directory.
+
+The deployment flag `RALLYBORO_PUBLIC_DISCOVERY` defaults to false. `appInfo.publicDiscoveryEnabled` reports its effective value. Disabled `publicEvents` calls return `FEATURE_DISABLED` without querying results/counts; public link detail remains available independently of the discovery flag. Clients must hide/disable discovery controls according to this capability. This is not a switch that makes a PUBLIC event private.

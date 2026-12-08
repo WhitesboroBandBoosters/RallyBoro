@@ -6,8 +6,9 @@ import {
   Route,
   Routes,
   useNavigate,
+  useLocation,
 } from "react-router-dom";
-import { client, csrf } from "./api";
+import { client, csrf, errorCode } from "./api";
 import * as G from "./generated";
 import { Session, useLoad, Loader, Empty } from "./ui";
 import { EventList } from "./pages/EventList";
@@ -19,16 +20,93 @@ import { Login } from "./pages/Login";
 import { CreateOrganization } from "./pages/Onboarding";
 import { Invite } from "./pages/Invite";
 import { Organization } from "./pages/Organization";
+import { Discovery, PublicEventView } from "./pages/Discovery";
 import { Account } from "./pages/Account";
 export function App() {
   const navigate = useNavigate();
+  const location = useLocation();
   const [version, bump] = useState(0);
   const [selected, setSelected] = useState("");
-  const session = useLoad(() => client.request(G.ViewerDocument), [version]);
+  const session = useLoad(async () => {
+    const config = await client.request(G.AppInfoDocument);
+    try {
+      const authenticated = await client.request(G.ViewerDocument);
+      return {
+        ...config,
+        viewer: authenticated.viewer as G.ViewerQuery["viewer"] | undefined,
+      };
+    } catch (error) {
+      if (errorCode(error) !== "UNAUTHENTICATED") throw error;
+      return { ...config, viewer: undefined };
+    }
+  }, [version]);
+  const discoveryEnabled =
+    session.data?.appInfo.publicDiscoveryEnabled ?? false;
   if (session.loading) return <Loader />;
-  if (session.error || !session.data)
+  if (
+    location.pathname === "/discover" ||
+    location.pathname.startsWith("/public/events/") ||
+    (discoveryEnabled && !session.data?.viewer && location.pathname === "/")
+  )
     return (
-      <Login onLogin={() => bump((v) => v + 1)} sessionError={session.error} />
+      <main className="content public-content">
+        <header className="onboarding-header">
+          <Link className="brand" to="/">
+            RallyBoro
+          </Link>
+          <nav className="action-row" aria-label="Public navigation">
+            {discoveryEnabled && (
+              <Link className="button" to="/discover">
+                Browse events
+              </Link>
+            )}
+            <Link
+              className="button"
+              to={session.data?.viewer ? "/events" : "/login"}
+            >
+              {session.data?.viewer ? "My workspace" : "Sign in"}
+            </Link>
+          </nav>
+        </header>
+        <Routes>
+          <Route
+            path="/public/events/:id"
+            element={
+              <PublicEventView
+                viewer={session.data?.viewer}
+                discoveryEnabled={discoveryEnabled}
+              />
+            }
+          />
+          <Route
+            path="*"
+            element={
+              discoveryEnabled ? (
+                <Discovery />
+              ) : (
+                <Empty title="Public discovery is disabled">
+                  This deployment uses direct event and organization
+                  invitations.
+                </Empty>
+              )
+            }
+          />
+        </Routes>
+      </main>
+    );
+  if (session.error || !session.data?.viewer)
+    return (
+      <>
+        {discoveryEnabled && (
+          <Link className="public-browse-link" to="/discover">
+            Browse public events
+          </Link>
+        )}
+        <Login
+          onLogin={() => bump((v) => v + 1)}
+          sessionError={session.error}
+        />
+      </>
     );
   const viewer = session.data.viewer;
   const organization =
@@ -55,6 +133,11 @@ export function App() {
             RallyBoro
           </Link>
           <div className="action-row">
+            {discoveryEnabled && (
+              <Link className="button" to="/discover">
+                Browse public events
+              </Link>
+            )}
             <Link className="button" to="/my-registrations">
               My registrations
             </Link>
@@ -94,6 +177,7 @@ export function App() {
     <Session.Provider
       value={{
         viewer,
+        publicDiscoveryEnabled: discoveryEnabled,
         organization,
         reload: (id) => {
           if (id) setSelected(id);
@@ -131,6 +215,9 @@ export function App() {
             <NavLink to="/" end>
               <span aria-hidden="true">▦</span> Events
             </NavLink>
+            {discoveryEnabled && (
+              <NavLink to="/discover">Browse public events</NavLink>
+            )}
             <NavLink to="/my-registrations">
               <span aria-hidden="true">✓</span> My registrations
             </NavLink>

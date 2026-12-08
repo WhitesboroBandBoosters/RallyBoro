@@ -6,13 +6,21 @@ title: "Phase 3 \u2014 Broader participation and access"
 
 ## Outcome
 
-Any signed-in user can create an organization, invite others with scoped permissions, and share events. Volunteers can participate through the intended public/private access paths, including account-free signup and registering others. Proximity-based public-event discovery is also requested; its delivery boundary remains to be defined.
+Any signed-in user can create an organization, invite others with scoped permissions, and share events. Volunteers can participate through the intended public/private access paths, including account-free signup and registering others. Optional public browsing and proximity search are included in the current implementation, disabled by default; see decision 006.
 
 ## First implementation slice — local accounts and scoped access
 
 Issue [#20](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/20) delivers local accounts and offline recovery, self-service organization creation, scoped organization/event grants, member management, manually shared expiring invitations, and access history. See [decision 004](../docs/decisions/004-local-accounts-and-scoped-access.md). It requires no OAuth/email provider. Existing pilot IDs/history are preserved; operator enrollment becomes a one-time compatibility import.
 
-This starts phase 3; it does not complete it. Guest participation and recovery, dependents, phone-sharing policy, email/channel selection, public anonymous browsing, and proximity discovery remain separate follow-ups. Self-service provider linking will use the stable account/identity separation; no automatic linking by email/name is allowed. Further issue breakdown follows the unresolved decisions rather than silently implementing them.
+This starts phase 3; it does not complete it. Guest participation and recovery, dependents, phone-sharing policy, and email/channel selection remain separate follow-ups. The optional public browsing/discovery slice is described below. Self-service provider linking will use the stable account/identity separation; no automatic linking by email/name is allowed. Further issue breakdown follows the unresolved decisions rather than silently implementing them.
+
+## Next MVP priority — private-event participation
+
+December 7, 2026 steering: private-event hosting takes precedence over public discovery. Discovery is optional and disabled by default through `RALLYBORO_PUBLIC_DISCOVERY`; see decision 006.
+
+The existing membership-based private-event flow works: create a private event, add jobs/shifts, invite people into the organization, open signup, and review coverage. The next gap is inviting a volunteer to **one private event without enrolling them into the organization**. Deliver event-specific participation invitations, review the event before accepting, and preserve signup/cancel/history and capacity/conflict rules. Event participation must grant neither organization membership nor event-management permissions; today's event-manager invitations are not attendee invitations. A participant must not gain access to other private events, members, or contacts.
+
+Start with existing account login/recovery and manually shared expiring/revocable invitations; define whether reusable event links are also needed before adding them. Verify cross-event isolation and the complete invite → sign in → select shift → view/cancel registration flow on desktop/mobile. Guest signup follows after its secure return/recovery mechanism is settled; it does not block a usable account-based private MVP. Keep templates/series and approval-required shifts as subsequent usability/role enhancements rather than expanding discovery now.
 
 ## Organization creation and permissions
 
@@ -34,7 +42,7 @@ Use the normal account and organization-creation flows for a new deployment. Inf
 
 ## Local public-event discovery
 
-Requested November 28, 2026. Add discovery of local public events by proximity to a location as a planned slice; agree its release boundary alongside the participation/access work rather than treating it as already delivered or a prerequisite for the first accounts/organization slice.
+Requested November 28, 2026. Issue [#23](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/23) implements the optional phase-3 discovery slice. [Decision 006](../docs/decisions/006-public-event-discovery.md) resolves the initial release boundary: anonymous browsing, explicit listing, manual venue coordinates, optional device/manual search location, bounded dates/radius, current-deployment scope, and no persisted search location. Signup permissions are unchanged. The bullets below retain the original design considerations.
 
 - Provide a GraphQL search and responsive results so people can find public events without prior organization membership or a known event link.
 - Decide location input, radius/units, date filters, distance ordering, venue coordinates/geocoding, and handling of events without a usable location. A map is not required by this request.
@@ -43,7 +51,7 @@ Requested November 28, 2026. Add discovery of local public events by proximity t
 - Define user-location handling and published venue precision before choosing a location/geocoding provider. Device location is only one candidate input; persistent location tracking is not selected.
 - Decide anonymous browsing and current-deployment versus cross-deployment scope. Do not assume a federated directory.
 
-When this slice ships, verify radius/date boundaries, unusable locations, private/hidden exclusion, and consistent API/UI behavior on mobile and desktop. These are proposed acceptance areas, pending the initial search design.
+When this slice ships, verify radius/date boundaries, unusable locations, private/hidden exclusion, and consistent API/UI behavior on mobile and desktop. These are covered by isolated integration/browser verification for the selected scope; city/address lookup remains future work.
 
 ## Decisions and safeguards
 
@@ -67,4 +75,4 @@ Builds on phase 2. Complete the relevant identity and privacy decisions before i
 
 ## First-slice evidence
 
-See [initiative 3 verification](../docs/initiative-3-verification.md) for delivered account/organization behavior, isolated integration/browser coverage, migration checks, and remaining scope. Issue #20 stays open until its implementation PR merges. Merge the phase-2 PR before the dependent phase-3 PR.
+See [initiative 3 verification](../docs/initiative-3-verification.md) for delivered account/organization behavior, isolated integration/browser coverage, migration checks, and remaining scope. Issue #20 stays open until its implementation PR merges. Phase 2 is merged; the phase-3 PR now targets main.

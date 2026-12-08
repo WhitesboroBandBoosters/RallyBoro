@@ -90,6 +90,11 @@ export function EventView() {
           </Link>
         )}
       </div>
+      {event.visibility === "PUBLIC" && (
+        <p>
+          <Link to={`/public/events/${event.id}`}>Public event link</Link>
+        </p>
+      )}
       <p className="event-intro">{event.description}</p>
       <div className="stats">
         <div>

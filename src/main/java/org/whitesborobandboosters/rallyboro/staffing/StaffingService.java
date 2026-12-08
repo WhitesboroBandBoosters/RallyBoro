@@ -159,10 +159,13 @@ public class StaffingService {
         event.isSignupOpen(),
         event.getRevision(),
         access.manageEvent(actor, event.getId(), event.getOrganizationId()),
+        event.getLatitude(),
+        event.getLongitude(),
+        event.isDiscoverable(),
         data.jobs().findByEventIdOrderById(event.getId()).stream().map(this::jobData).toList());
   }
 
-  private JobData jobData(JobEntity job) {
+  JobData jobData(JobEntity job) {
     return new JobData(
         job.getId(),
         job.getEventId(),
@@ -223,6 +226,11 @@ public class StaffingService {
         !input.signupOpen() || !input.visibility().equals("HIDDEN"),
         "INVALID_INPUT",
         "Make the event visible before opening signup.");
+    PublicDiscovery.validateCoordinates(input.latitude(), input.longitude());
+    require(
+        !input.discoverable() || input.visibility().equals("PUBLIC"),
+        "INVALID_INPUT",
+        "Only public events can be listed in discovery.");
     EventEntity event;
     if (input.id() == null) {
       require(!input.signupOpen(), "INVALID_INPUT", "New events start with signup closed.");
@@ -251,6 +259,9 @@ public class StaffingService {
     event.setTitle(title);
     event.setDescription(description);
     event.setLocation(location);
+    event.setLatitude(input.latitude());
+    event.setLongitude(input.longitude());
+    event.setDiscoverable(input.discoverable());
     event.setEventDate(date);
     event.setTimezone(input.timezone());
     event.setVisibility(input.visibility());

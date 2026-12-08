@@ -30,6 +30,15 @@ public class EventEntity {
   @Column(name = "location", length = 200)
   private String location = "";
 
+  @Column(name = "latitude")
+  private Double latitude;
+
+  @Column(name = "longitude")
+  private Double longitude;
+
+  @Column(name = "discoverable")
+  private boolean discoverable;
+
   @Column(name = "event_date")
   private LocalDate eventDate;
 
@@ -92,6 +101,30 @@ public class EventEntity {
 
   public void setLocation(String location) {
     this.location = location;
+  }
+
+  public Double getLatitude() {
+    return latitude;
+  }
+
+  public void setLatitude(Double latitude) {
+    this.latitude = latitude;
+  }
+
+  public Double getLongitude() {
+    return longitude;
+  }
+
+  public void setLongitude(Double longitude) {
+    this.longitude = longitude;
+  }
+
+  public boolean isDiscoverable() {
+    return discoverable;
+  }
+
+  public void setDiscoverable(boolean discoverable) {
+    this.discoverable = discoverable;
   }
 
   public LocalDate getEventDate() {

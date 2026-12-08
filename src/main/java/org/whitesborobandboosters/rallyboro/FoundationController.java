@@ -9,6 +9,8 @@ public class FoundationController {
   @GetMapping({
     "/",
     "/login",
+    "/discover",
+    "/public/events/{id}",
     "/events",
     "/events/{id}",
     "/events/{id}/edit",

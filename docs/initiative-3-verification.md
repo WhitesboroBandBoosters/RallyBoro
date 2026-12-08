@@ -1,8 +1,8 @@
 ---
-title: Initiative 3 — first slice verification
+title: Initiative 3 — implementation verification
 ---
 
-# Initiative 3 — accounts and scoped access
+# Initiative 3 — accounts, scoped access, and optional discovery
 
 November 28, 2026 · First slice · Issue [#20](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/20)
 
@@ -26,8 +26,19 @@ The React/TypeScript client uses generated GraphQL operations for accounts, orga
 
 [Decision 005](decisions/005-jpa-persistence.md) replaces all handwritten application JDBC queries with Spring Data JPA/Hibernate entities, derived repositories, and generated-metamodel specifications. GraphQL contracts, IDs, explicit revision/locking behavior, and Flyway migrations are retained. Hibernate validates the existing schema; Open Session in View is disabled. The independent JDBC-based fixture/assertion code in integration tests remains intentionally separate from ORM persistence. Full Maven verification passes with the ORM, and all four desktop/mobile browser runs pass. The new image validated the existing four migrations on a protected restored copy and loaded its two events, three users, and three registration-history records through read-only persona checks. No schema migration was added. After deployment, readiness and read-only persona checks also pass against the live pilot; record counts and migration count remain unchanged. The temporary restore-check database/container were removed, and the backup remains protected outside the checkout.
 
+## Optional public discovery — December 7, 2026
+
+Issue [#23](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/23) adds anonymous public links and, when enabled, public date/proximity browsing. Explicit listing is independent of PUBLIC link access and signup-open status. Existing events migrate unlisted. Public DTOs contain event/job/shift availability without participant identities or exact venue coordinates. Typed JPA Criteria filters visibility, listing, dates, and distance before counting/paging. Venue coordinates are manual; visitors may explicitly use device location or type coordinates. No geocoder or saved user location is introduced. [Decision 006](decisions/006-public-event-discovery.md) records the limits.
+
+Private-event hosting now takes priority. `RALLYBORO_PUBLIC_DISCOVERY=false` is the deployment default and remains effective in the shared pilot. Disabled search returns `FEATURE_DISABLED` before querying; UI browsing and venue/listing controls are hidden. Deliberately PUBLIC direct links remain independent of discovery. Event-specific private attendee invitations are next; they must not grant organization membership or management authority.
+
+- Full Maven verification passes **42 Java tests**, with no failures/skips, including six discovery/privacy/geographic cases and a default-disabled configuration case. Coverage includes date/radius boundaries, arbitrary-offset pagination and filtered totals, missing coordinates, dateline/poles, publication validation, private/hidden/unlisted exclusion, withdrawn public links, and anonymous staffing denial.
+- **Eight Chromium browser runs pass**: all three workflows (staffing, accounts/organizations, discovery) on desktop and mobile with discovery enabled, plus the disabled-policy flow on both layouts. The disabled flow verifies signed-out login, no browsing links/editor controls, a disabled deep-link message, and server-side query rejection. The enabled flow verifies publication, manual distance filtering, anonymous detail, and withdrawal when made private. All run against disposable applications/PostgreSQL databases, with no shared-deployment seeding.
+- The container image builds. A protected backup of the existing four-migration pilot was restored into a separate database. The image applied V5 successfully; readiness, effective disabled policy, and read-only account/event requests passed for all three existing personas. It preserved two events, three users, and three registration-history records; listed count remained zero.
+- The same image is deployed to the tailnet pilot. Readiness, disabled search policy, and all three account/event reads pass. The pilot retains two events, three users, and three registration-history records, now with five successful migrations and no PUBLIC/listed events. The temporary upgrade-check container/database were removed. The protected backup remains outside the checkout.
+
 ## Remaining phase-3 work
 
-This is not completion of the whole initiative. Guest signup/recovery and optional account linking, dependent participation, phone-sharing policy and contact protection, notification/email delivery decisions, anonymous public browsing, and proximity-based public-event discovery remain separately scoped work. Google provider setup remains [#19](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/19). The email-provider context thread remains parked.
+This is not completion of the whole initiative. Guest signup/recovery and optional account linking, dependent participation, phone-sharing policy and contact protection, and notification/email delivery decisions remain separately scoped work. Event-specific attendee invitations for private hosting are the next MVP priority; current private signup still requires organization membership. Google provider setup remains [#19](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/19). The email-provider context thread remains parked.
 
 The deployment remains tailnet-only. Email/phone collection and real-data broader rollout policies are not established by these account and permission changes. Database deployment artifacts, credentials, backup files, recovery/invitation values, generated assets, and test artifacts are excluded from commits.

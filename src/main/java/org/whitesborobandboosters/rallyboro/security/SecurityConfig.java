@@ -68,6 +68,8 @@ public class SecurityConfig {
                 "/auth/csrf",
                 "/auth/options",
                 "/login",
+                "/discover",
+                "/public/events/**",
                 "/oauth2/**",
                 "/login/**",
                 "/graphql",

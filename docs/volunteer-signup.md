@@ -36,11 +36,11 @@ Permissions apply to individual organizations and events: the same account can m
 
 ## Local public-event discovery
 
-Requested November 28, 2026. People should be able to find local public events by proximity to a location, without already knowing an event link or belonging to its organization. This is a requested capability, not implemented in the current pilot.
+Requested November 28, 2026. People should be able to find local public events by proximity to a location, without already knowing an event link or belonging to its organization. The initial implementation is defined in [decision 006](decisions/006-public-event-discovery.md): anonymous browsing, explicitly listed public events, date filters, optional device/manual coordinates, and distance search on the current deployment. Signup still requires account and organization membership.
 
 Expose discovery consistently through GraphQL and the responsive mobile/desktop UI. Exclude private and hidden events from results and search metadata, including counts and location information. Public discovery does not imply permission to view participant names or contacts, manage an event, or bypass signup requirements. Dedicated pilot events stay private/hidden so they do not enter public discovery.
 
-Design decisions remain open: city/postal code versus address or optional device location; radius and distance units; date filters and ordering; venue coordinates/geocoding; published location precision and user-location handling; whether public-but-unlisted events need a separate discoverability setting; browsing without an account; and current-deployment versus cross-deployment discovery. A map UI, geocoding provider, and persistent user-location tracking are not selected. See [phase-3 discovery planning](../roadmap/03-broader-participation.md#local-public-event-discovery).
+The first slice uses paired manual venue coordinates, opt-in listing distinct from public link access, bounded inclusive date windows, and nearest-first kilometer API searches (miles in the UI). Search locations are not saved. City/postal-code/address lookup and improvements to location entry remain future work. A map UI, geocoding provider, and persistent user-location tracking are not selected. See [phase-3 discovery planning](../roadmap/03-broader-participation.md#local-public-event-discovery).
 
 ## Mobile and desktop experience, and notifications
 

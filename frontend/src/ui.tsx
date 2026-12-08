@@ -11,6 +11,7 @@ type Viewer = G.ViewerQuery["viewer"];
 type Membership = Viewer["memberships"][number];
 export const Session = createContext<{
   viewer: Viewer;
+  publicDiscoveryEnabled: boolean;
   organization: Membership;
   reload: (organizationId?: string) => void;
 } | null>(null);
