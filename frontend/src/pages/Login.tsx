@@ -92,6 +92,11 @@ export function Login({
             !sessionError.includes("Please sign in"))) && (
           <Alert>{error || sessionError}</Alert>
         )}
+        {!key && mode === "login" && (
+          <p className="small">
+            <Link to="/guest">Open guest access</Link>
+          </p>
+        )}
         {key ? (
           <>
             <p>

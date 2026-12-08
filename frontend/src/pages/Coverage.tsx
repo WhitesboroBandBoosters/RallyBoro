@@ -110,6 +110,7 @@ export function Coverage({
             {people.data?.assignmentCandidates.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.displayName}
+                {p.guest ? " (Guest)" : ""}
               </option>
             ))}
           </select>

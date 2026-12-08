@@ -117,6 +117,7 @@ function EventAccessDetails({
       }),
     [event.id, attendeeOffset],
   );
+  const [allowGuests, setAllowGuests] = useState(false);
   const [link, setLink] = useState(""),
     [error, setError] = useState(""),
     [busy, setBusy] = useState(false);
@@ -127,10 +128,11 @@ function EventAccessDetails({
     try {
       const result = await client.request(G.CreateEventInvitationDocument, {
         eventId: event.id,
+        allowGuests,
       });
       setLink(
         new URL(
-          `/event-invite/${result.createEventInvitation.token}`,
+          `${result.createEventInvitation.invitation.allowGuests ? "/guest-invite/" : "/event-invite/"}${result.createEventInvitation.token}`,
           window.location.origin,
         ).href,
       );
@@ -183,10 +185,25 @@ function EventAccessDetails({
     <div className="event-access-details">
       <h2>Event invitations</h2>
       <p>
-        Share one invitation per person. They sign in and accept access to this
-        event without joining the organization.
+        Share one invitation per person. An account is required unless you
+        enable guest signup below. Neither path joins the organization.
       </p>
       {error && <Alert>{error}</Alert>}
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={allowGuests}
+          disabled={busy}
+          onChange={(e) => setAllowGuests(e.target.checked)}
+        />
+        Allow signup without an account
+      </label>
+      {allowGuests && (
+        <p className="small muted">
+          Anyone holding a guest-enabled link can preview this event before
+          accepting. Your event's visibility setting still applies.
+        </p>
+      )}
       <button
         className="primary"
         disabled={busy || event.visibility === "HIDDEN"}
@@ -225,8 +242,11 @@ function EventAccessDetails({
           {invites.data?.eventInvitations.map((invitation) => (
             <div className="member-row" key={invitation.id}>
               <span>
-                {invitation.status} · Expires{" "}
-                {new Date(invitation.expiresAt).toLocaleString()}
+                {invitation.status} ·{" "}
+                {invitation.allowGuests
+                  ? "Guest or account"
+                  : "Account required"}{" "}
+                · Expires {new Date(invitation.expiresAt).toLocaleString()}
               </span>
               {invitation.status === "AVAILABLE" && (
                 <button disabled={busy} onClick={() => revoke(invitation.id)}>
@@ -269,6 +289,7 @@ function EventAccessDetails({
           {people.data?.eventAttendees.map((person) => (
             <div className="member-row" key={person.id}>
               <strong>{person.displayName}</strong>
+              {person.guest && <span>Guest</span>}
               <button disabled={busy} onClick={() => remove(person.id)}>
                 Remove event access
               </button>

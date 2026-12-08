@@ -67,7 +67,7 @@ public final class Models {
   public record Member(
       UUID id, String displayName, String role, boolean canManage, boolean canOrganize) {}
 
-  public record AssignmentCandidate(UUID id, String displayName) {}
+  public record AssignmentCandidate(UUID id, String displayName, boolean guest) {}
 
   public record EventPage(List<EventData> items, int total) {}
 

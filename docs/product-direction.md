@@ -79,3 +79,9 @@ New OAuth client registrations require preliminary BAND review before client cre
 - Who may export/import personal data or an organization, and how are private contact records transferred without disclosing them to organizers? How are identities, memberships, historical attribution, template revisions, encryption, and existing destination data reconciled across deployments?
 
 The earlier React/TypeScript PWA and Cloudflare proposal is historical technical context, not a selected stack or current default. Java and Spring Boot are the current prototype direction; evaluate the remaining technology choices against the signup MVP, privacy model, portability, notification needs, and optional payment behavior.
+
+## December 7 guest and contribution follow-ups
+
+Guest participation now uses explicitly guest-enabled invitations and saved private return links when no email provider is configured; see [decision 008](decisions/008-guest-return-links.md). The user requires an email-based guest flow once a provider is configured; [#27](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/27) tracks that work without selecting a provider or general notification channel. Identity is not inferred from names or unverified contact matches.
+
+The user also requested an event module for people to sign up to provide supplies or donations. [#26](https://github.com/WhitesboroBandBoosters/RallyBoro/issues/26) records request/quantity commitments, changes/cancellations, organizer fulfillment views, access/privacy, and open in-kind versus monetary scope. It is backlog work, not part of guest signup and not a payment-processor selection.

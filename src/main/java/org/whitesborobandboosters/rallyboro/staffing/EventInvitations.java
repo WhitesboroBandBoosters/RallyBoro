@@ -44,6 +44,7 @@ public class EventInvitations {
       String timezone,
       String organizationName,
       boolean signupOpen,
+      boolean allowGuests,
       String expiresAt,
       String status) {}
 
@@ -105,6 +106,7 @@ public class EventInvitations {
         event.getTimezone(),
         event.getOrganization().getName(),
         event.isSignupOpen(),
+        invitation.isAllowGuests(),
         invitation.getExpiresAt().toString(),
         status);
   }
@@ -137,6 +139,11 @@ public class EventInvitations {
 
   @Transactional
   public InvitationGrant create(Actor actor, UUID eventId) {
+    return create(actor, eventId, false);
+  }
+
+  @Transactional
+  public InvitationGrant create(Actor actor, UUID eventId, boolean allowGuests) {
     var event = lockEvent(eventId);
     manager(actor, event);
     if (event.getVisibility().equals("HIDDEN"))
@@ -150,6 +157,7 @@ public class EventInvitations {
     String token = Accounts.secret();
     var invitation = new EventInvitationEntity(UUID.randomUUID());
     invitation.setEventId(eventId);
+    invitation.setAllowGuests(allowGuests);
     invitation.setCreatedBy(actor.id());
     invitation.setTokenHash(SecurityConfig.digest(token));
     invitation.setExpiresAt(Instant.now().plus(7, ChronoUnit.DAYS));
@@ -168,12 +176,9 @@ public class EventInvitations {
   public EventData accept(Actor actor, String token) {
     Access.requireSession(actor);
     access.write(actor);
-    var initial = tokenRow(token);
-    var event = lockEvent(initial.getEventId());
-    var invitation =
-        data.eventInvitations()
-            .lockById(initial.getId())
-            .orElseThrow(EventInvitations::unavailable);
+    var locked = lockInvitation(token);
+    var event = locked.event();
+    var invitation = locked.invitation();
     usable(actor, invitation, event);
     if (invitation.getAcceptedBy() == null) {
       var key = new EventAttendeeId(event.getId(), actor.id());
@@ -212,7 +217,11 @@ public class EventInvitations {
     var page = page(first, offset, Sort.by("user.displayName", "id.userId"));
     manager(actor, event(eventId));
     return data.attendees().findByIdEventId(eventId, page).stream()
-        .map(a -> new AssignmentCandidate(a.getId().getUserId(), a.getUser().getDisplayName()))
+        .map(a ->
+            new AssignmentCandidate(
+                a.getId().getUserId(),
+                a.getUser().getDisplayName(),
+                data.guests().existsById(a.getId().getUserId())))
         .toList();
   }
 
@@ -239,5 +248,31 @@ public class EventInvitations {
                 userId, organizationId)) {
       if (!issuer(invitation, invitation.getEvent())) invitation.setRevoked(true);
     }
+  }
+
+  record LockedInvitation(EventEntity event, EventInvitationEntity invitation) {}
+
+  LockedInvitation lockInvitation(String token) {
+    var initial = tokenRow(token);
+    var event = lockEvent(initial.getEventId());
+    var invitation =
+        data.eventInvitations()
+            .lockById(initial.getId())
+            .orElseThrow(EventInvitations::unavailable);
+    return new LockedInvitation(event, invitation);
+  }
+
+  void requireGuestAvailable(LockedInvitation locked) {
+    require(
+        locked.invitation().isAllowGuests()
+            && !locked.event().getVisibility().equals("HIDDEN")
+            && view(locked.invitation(), locked.event()).status().equals("AVAILABLE"));
+  }
+
+  public Invitation guestPreview(String token) {
+    var invitation = tokenRow(token);
+    var locked = new LockedInvitation(invitation.getEvent(), invitation);
+    requireGuestAvailable(locked);
+    return view(invitation, locked.event());
   }
 }

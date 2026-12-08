@@ -83,6 +83,8 @@ public class SecurityConfig {
                 "/invite/**",
                 "/event-invite/**",
                 "/invited-events",
+                "/guest",
+                "/guest-invite/**",
                 "/account",
                 "/assets/**",
                 "/index.html",

@@ -39,7 +39,9 @@ public class Access {
     if (principal instanceof Authentication auth
         && auth.getPrincipal() instanceof AccountUser user) {
       var stored = data.users().findById(user.id());
-      if (stored.isEmpty() || stored.get().getAuthVersion() != user.version())
+      if (stored.isEmpty()
+          || stored.get().getAuthVersion() != user.version()
+          || data.guests().existsById(user.id()))
         throw new DomainException("UNAUTHENTICATED", "Please sign in again.");
       return new Actor(user.id(), null, false, true);
     }
@@ -47,7 +49,7 @@ public class Access {
       var identity =
           data.identities()
               .findById(new ExternalIdentityId(oidc.getIssuer().toString(), oidc.getSubject()));
-      if (identity.isEmpty())
+      if (identity.isEmpty() || data.guests().existsById(identity.get().getUserId()))
         throw new DomainException(
             "FORBIDDEN", "This sign-in identity has not been linked to an account.");
       return new Actor(identity.get().getUserId(), null, false, true);

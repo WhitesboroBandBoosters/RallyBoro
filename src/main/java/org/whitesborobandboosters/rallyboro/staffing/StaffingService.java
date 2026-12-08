@@ -131,7 +131,9 @@ public class StaffingService {
             eventCandidates(eventId, event.getOrganizationId()),
             page(first, offset, Sort.by("displayName", "id")))
         .stream()
-        .map(user -> new AssignmentCandidate(user.getId(), user.getDisplayName()))
+        .map(user ->
+            new AssignmentCandidate(
+                user.getId(), user.getDisplayName(), data.guests().existsById(user.getId())))
         .toList();
   }
 
@@ -207,7 +209,7 @@ public class StaffingService {
             .toList());
   }
 
-  private ShiftData shiftData(ShiftEntity shift) {
+  ShiftData shiftData(ShiftEntity shift) {
     int filled =
         Math.toIntExact(data.registrations().countByShiftIdAndStatus(shift.getId(), "CONFIRMED"));
     return new ShiftData(

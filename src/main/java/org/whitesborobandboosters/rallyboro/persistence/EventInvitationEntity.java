@@ -29,6 +29,9 @@ public class EventInvitationEntity {
   @Column(name = "expires_at")
   private Instant expiresAt;
 
+  @Column(name = "allow_guests")
+  private boolean allowGuests;
+
   @Column(name = "revoked")
   private boolean revoked;
 
@@ -82,6 +85,14 @@ public class EventInvitationEntity {
 
   public void setExpiresAt(Instant expiresAt) {
     this.expiresAt = expiresAt;
+  }
+
+  public boolean isAllowGuests() {
+    return allowGuests;
+  }
+
+  public void setAllowGuests(boolean allowGuests) {
+    this.allowGuests = allowGuests;
   }
 
   public boolean isRevoked() {

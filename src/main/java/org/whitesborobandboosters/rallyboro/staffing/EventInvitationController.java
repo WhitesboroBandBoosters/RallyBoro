@@ -28,8 +28,9 @@ public class EventInvitationController {
   }
 
   @MutationMapping
-  public InvitationGrant createEventInvitation(Principal principal, @Argument UUID eventId) {
-    return invitations.create(access.actor(principal), eventId);
+  public InvitationGrant createEventInvitation(
+      Principal principal, @Argument UUID eventId, @Argument boolean allowGuests) {
+    return invitations.create(access.actor(principal), eventId, allowGuests);
   }
 
   @QueryMapping

@@ -25,5 +25,8 @@ public interface RegistrationRepository extends LockedRepository<RegistrationEnt
       findByParticipantUserIdAndStatusAndShiftStartsAtLessThanAndShiftEndsAtGreaterThan(
           UUID user, String status, Instant end, Instant start);
 
+  List<RegistrationEntity> findByParticipantUserIdAndShiftJobEventId(
+      UUID user, UUID event, Pageable page);
+
   List<RegistrationEntity> findByShiftJobEventIdAndStatus(UUID event, String status, Pageable page);
 }

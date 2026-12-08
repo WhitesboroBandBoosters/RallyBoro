@@ -22,6 +22,7 @@ import { Invite } from "./pages/Invite";
 import { Organization } from "./pages/Organization";
 import { Discovery, PublicEventView } from "./pages/Discovery";
 import { EventInvite, InvitedEvents } from "./pages/EventAccess";
+import { GuestAccess, GuestInvitation } from "./pages/Guest";
 import { Account } from "./pages/Account";
 export function App() {
   const navigate = useNavigate();
@@ -44,6 +45,38 @@ export function App() {
   const discoveryEnabled =
     session.data?.appInfo.publicDiscoveryEnabled ?? false;
   if (session.loading) return <Loader />;
+  if (
+    location.pathname === "/guest" ||
+    location.pathname.startsWith("/guest-invite/")
+  )
+    return (
+      <main className="content public-content">
+        <header className="onboarding-header">
+          <Link className="brand" to="/">
+            RallyBoro
+          </Link>
+          <nav className="action-row" aria-label="Guest navigation">
+            <Link className="button" to="/guest">
+              Guest access
+            </Link>
+            <Link
+              className="button"
+              to={session.data?.viewer ? "/events" : "/login"}
+            >
+              {session.data?.viewer ? "My workspace" : "Sign in"}
+            </Link>
+          </nav>
+        </header>
+        <Routes>
+          <Route
+            path="/guest-invite/:token"
+            element={<GuestInvitation viewer={session.data?.viewer} />}
+          />
+          <Route path="/guest" element={<GuestAccess />} />
+        </Routes>
+      </main>
+    );
+
   if (
     location.pathname === "/discover" ||
     location.pathname.startsWith("/public/events/") ||
