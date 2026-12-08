@@ -45,4 +45,50 @@ public final class StaffingSpecifications {
                   organization));
     };
   }
+
+  public static Specification<EventEntity> invitedEventFilter(UUID user, UUID organization) {
+    return (event, query, cb) -> {
+      var grants = query.subquery(Integer.class);
+      var grant = grants.from(EventAttendeeEntity.class);
+      grants
+          .select(cb.literal(1))
+          .where(
+              cb.equal(
+                  grant.get(EventAttendeeEntity_.id).get(EventAttendeeId_.eventId),
+                  event.get(EventEntity_.id)),
+              cb.equal(grant.get(EventAttendeeEntity_.id).get(EventAttendeeId_.userId), user));
+      var visible =
+          cb.and(cb.notEqual(event.get(EventEntity_.visibility), "HIDDEN"), cb.exists(grants));
+      return organization == null
+          ? visible
+          : cb.and(visible, cb.equal(event.get(EventEntity_.organizationId), organization));
+    };
+  }
+
+  public static Specification<UserEntity> eventCandidates(UUID eventId, UUID organization) {
+    return (user, query, cb) -> {
+      var memberships = query.subquery(Integer.class);
+      var member = memberships.from(MembershipEntity.class);
+      memberships
+          .select(cb.literal(1))
+          .where(
+              cb.equal(
+                  member.get(MembershipEntity_.id).get(MembershipId_.userId),
+                  user.get(UserEntity_.id)),
+              cb.equal(
+                  member.get(MembershipEntity_.id).get(MembershipId_.organizationId),
+                  organization));
+      var attendees = query.subquery(Integer.class);
+      var attendee = attendees.from(EventAttendeeEntity.class);
+      attendees
+          .select(cb.literal(1))
+          .where(
+              cb.equal(
+                  attendee.get(EventAttendeeEntity_.id).get(EventAttendeeId_.userId),
+                  user.get(UserEntity_.id)),
+              cb.equal(
+                  attendee.get(EventAttendeeEntity_.id).get(EventAttendeeId_.eventId), eventId));
+      return cb.or(cb.exists(memberships), cb.exists(attendees));
+    };
+  }
 }

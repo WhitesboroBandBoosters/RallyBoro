@@ -18,6 +18,8 @@ public record PersistenceRepositories(
     CredentialRepository credentials,
     ExternalIdentityRepository identities,
     EventManagerRepository managers,
+    EventAttendeeRepository attendees,
+    EventInvitationRepository eventInvitations,
     InvitationRepository invitations,
     AccessAuditRepository audit,
     PilotImportRepository imports,

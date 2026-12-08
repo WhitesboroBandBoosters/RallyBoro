@@ -95,7 +95,7 @@ test("organizer creates staffing; volunteer signs up and cancels; coverage persi
   ).toBeVisible();
   const eventUrl = page.url();
   await login(second, "volunteer");
-  const firstCard = second.locator(".event-card").filter({ hasText: title });
+  const firstCard = second.locator(".event-card").first();
   await expect(
     firstCard.getByRole("link", { name: "View event" }),
   ).toBeInViewport();

@@ -1,9 +1,8 @@
-import { useState, useContext } from "react";
+import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { client, message, errorCode } from "../api";
 import {
   Alert,
-  Session,
   Empty,
   useLoad,
   Loader,
@@ -13,10 +12,10 @@ import {
   Badge,
 } from "../ui";
 import * as G from "../generated";
+import { EventAccess } from "./EventAccess";
 import { Coverage } from "./Coverage";
 export function EventView() {
   const { id = "" } = useParams();
-  const session = useContext(Session);
   const load = useLoad(() => client.request(G.EventDocument, { id }), [id]);
   const [error, setError] = useState("");
   const [overlapError, setOverlapError] = useState(false);
@@ -63,9 +62,7 @@ export function EventView() {
   const guidance = new Map(
     load.data.signupGuidance.map((item) => [item.shiftId, item]),
   );
-  const canParticipate = !!session?.viewer.memberships.some(
-    (m) => m.organizationId === event.organizationId,
-  );
+  const canParticipate = event.canParticipate;
   const shifts = event.jobs.flatMap((j) => j.shifts);
   const cap = shifts.reduce((a, s) => a + s.capacity, 0),
     filled = shifts.reduce((a, s) => a + s.filled, 0);
@@ -78,6 +75,7 @@ export function EventView() {
         <div>
           <Badge event={event} />
           <h1>{event.title}</h1>
+          <p className="small muted">{event.organizationName}</p>
           <p className="muted">
             {dateLabel(event.eventDate)} ·{" "}
             {event.location || "Location to be confirmed"}
@@ -94,6 +92,9 @@ export function EventView() {
         <p>
           <Link to={`/public/events/${event.id}`}>Public event link</Link>
         </p>
+      )}
+      {event.canManage && (
+        <EventAccess event={event} onChanged={load.refresh} />
       )}
       <p className="event-intro">{event.description}</p>
       <div className="stats">
@@ -131,8 +132,8 @@ export function EventView() {
       </div>
       {!canParticipate && (
         <p className="info">
-          Organization membership is required to sign up for this event. You can
-          still manage your existing registrations.
+          An active event invitation or organization membership is required to
+          sign up. You can still manage your existing registrations.
         </p>
       )}
       {!event.signupOpen && (

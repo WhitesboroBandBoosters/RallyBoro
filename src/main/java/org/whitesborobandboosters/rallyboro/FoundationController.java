@@ -19,7 +19,9 @@ public class FoundationController {
     "/account",
     "/organizations",
     "/organizations/new",
-    "/invite/{token}"
+    "/invite/{token}",
+    "/event-invite/{token}",
+    "/invited-events"
   })
   public String home() {
     return "forward:/index.html";

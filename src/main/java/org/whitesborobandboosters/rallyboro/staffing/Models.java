@@ -67,11 +67,14 @@ public final class Models {
   public record Member(
       UUID id, String displayName, String role, boolean canManage, boolean canOrganize) {}
 
+  public record AssignmentCandidate(UUID id, String displayName) {}
+
   public record EventPage(List<EventData> items, int total) {}
 
   public record EventData(
       UUID id,
       UUID organizationId,
+      String organizationName,
       String title,
       String description,
       String location,
@@ -81,6 +84,7 @@ public final class Models {
       boolean signupOpen,
       int revision,
       boolean canManage,
+      boolean canParticipate,
       Double latitude,
       Double longitude,
       boolean discoverable,

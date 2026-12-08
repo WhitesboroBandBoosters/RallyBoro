@@ -13,7 +13,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.whitesborobandboosters.rallyboro.persistence.EventEntity;
 import org.whitesborobandboosters.rallyboro.persistence.JobEntity;
-import org.whitesborobandboosters.rallyboro.persistence.MembershipId;
 import org.whitesborobandboosters.rallyboro.persistence.MutationReceiptEntity;
 import org.whitesborobandboosters.rallyboro.persistence.OffsetPage;
 import org.whitesborobandboosters.rallyboro.persistence.PersistenceRepositories;
@@ -78,8 +77,8 @@ public class StaffingService {
         && !data.registrations()
             .existsByParticipantUserIdAndShiftJobEventId(actor.id(), event.getId())) {
       if (event.getVisibility().equals("HIDDEN")
-          || (event.getVisibility().equals("PRIVATE") && !access.member(actor, org)))
-        Access.denied();
+          || (event.getVisibility().equals("PRIVATE")
+              && !access.participate(actor, event.getId(), org))) Access.denied();
     }
   }
 
@@ -109,6 +108,31 @@ public class StaffingService {
     return new EventPage(
         result.stream().map(e -> eventData(actor, e)).toList(),
         Math.toIntExact(result.getTotalElements()));
+  }
+
+  public EventPage invitedEvents(Actor actor, int first, int offset) {
+    var result =
+        data.events()
+            .findAll(
+                invitedEventFilter(actor.id(), actor.organizationId()),
+                page(first, offset, Sort.by("eventDate", "id")));
+    return new EventPage(
+        result.stream().map(e -> eventData(actor, e)).toList(),
+        Math.toIntExact(result.getTotalElements()));
+  }
+
+  public List<AssignmentCandidate> assignmentCandidates(
+      Actor actor, UUID eventId, int first, int offset) {
+    var event = eventRow(eventId);
+    access.requireEvent(actor, eventId, event.getOrganizationId());
+    return data
+        .users()
+        .findAll(
+            eventCandidates(eventId, event.getOrganizationId()),
+            page(first, offset, Sort.by("displayName", "id")))
+        .stream()
+        .map(user -> new AssignmentCandidate(user.getId(), user.getDisplayName()))
+        .toList();
   }
 
   public EventData event(Actor actor, UUID id) {
@@ -150,6 +174,10 @@ public class StaffingService {
     return new EventData(
         event.getId(),
         event.getOrganizationId(),
+        data.organizations()
+            .findById(event.getOrganizationId())
+            .orElseThrow(StaffingService::unavailable)
+            .getName(),
         event.getTitle(),
         event.getDescription(),
         event.getLocation(),
@@ -159,6 +187,8 @@ public class StaffingService {
         event.isSignupOpen(),
         event.getRevision(),
         access.manageEvent(actor, event.getId(), event.getOrganizationId()),
+        !event.getVisibility().equals("HIDDEN")
+            && access.participate(actor, event.getId(), event.getOrganizationId()),
         event.getLatitude(),
         event.getLongitude(),
         event.isDiscoverable(),
@@ -396,11 +426,11 @@ public class StaffingService {
     var event = lockEvent(eventId);
     UUID org = event.getOrganizationId();
     if (assignment) access.requireEvent(actor, eventId, org);
-    else if (!access.member(actor, org)) Access.denied();
+    else if (!access.participate(actor, eventId, org)) Access.denied();
     require(
-        data.memberships().existsById(new MembershipId(targetUser, org)),
+        access.participate(new Actor(targetUser, null, false, true), eventId, org),
         "FORBIDDEN",
-        "Participant is not a member of this organization.");
+        "Participant does not have access to this event.");
     var participant =
         data.participants().findByUserId(targetUser).orElseThrow(StaffingService::unavailable);
     participant =

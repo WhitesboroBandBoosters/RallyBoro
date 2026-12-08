@@ -36,7 +36,7 @@ Permissions apply to individual organizations and events: the same account can m
 
 ## Local public-event discovery
 
-Requested November 28, 2026. People should be able to find local public events by proximity to a location, without already knowing an event link or belonging to its organization. The initial implementation is defined in [decision 006](decisions/006-public-event-discovery.md): anonymous browsing, explicitly listed public events, date filters, optional device/manual coordinates, and distance search on the current deployment. Signup still requires account and organization membership.
+Requested November 28, 2026. People should be able to find local public events by proximity to a location, without already knowing an event link or belonging to its organization. The initial implementation is defined in [decision 006](decisions/006-public-event-discovery.md): anonymous browsing, explicitly listed public events, date filters, optional device/manual coordinates, and distance search on the current deployment. Signup requires an account plus organization membership or an accepted event-attendee invitation (decision 007).
 
 Expose discovery consistently through GraphQL and the responsive mobile/desktop UI. Exclude private and hidden events from results and search metadata, including counts and location information. Public discovery does not imply permission to view participant names or contacts, manage an event, or bypass signup requirements. Dedicated pilot events stay private/hidden so they do not enter public discovery.
 
@@ -136,3 +136,7 @@ Open migration questions include archive format/version compatibility, identity 
 ## Earlier recommended assumptions (subject to the new direction)
 
 Earlier recommendations were: emailed secure management links for anonymous registrations; dependents under a primary contact; only capacity counts public; audited owner conflict overrides; end-equals-start is non-overlapping; waitlist offers with expiration; one downloadable ICS per volunteer per event; next year's planning allowed while only one instance is publicly active. These remain proposals, not newly accepted requirements. Email links and waitlist offers need reconciliation with each deployment's notification policy; same-template overlap also needs reconciliation with the retained planning rules.
+
+## Private-event attendee invitations — first implementation
+
+[Decision 007](decisions/007-private-event-attendee-invitations.md) adds account-based invitations for one private event, independent of organization membership and management rights. Recipients preview/accept after sign-in, return through Invited events, and choose/cancel shifts under the usual capacity/conflict rules. Invitation acceptance reserves no capacity. Removing attendee access blocks future signup while preserving bookings/history/self-cancellation; event managers remove assignments separately. Existing member access remains independent. Single-use expiring invitations and accepted-access removal are distinct from organization invitations and event-manager grants. Guest participation/recovery remains the next follow-up; no new notification/contact policy is selected.

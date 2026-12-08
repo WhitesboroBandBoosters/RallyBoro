@@ -8,8 +8,10 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -29,6 +31,9 @@ import org.whitesborobandboosters.rallyboro.security.Access;
 import org.whitesborobandboosters.rallyboro.security.Access.Actor;
 import org.whitesborobandboosters.rallyboro.security.Accounts;
 import org.whitesborobandboosters.rallyboro.security.AgentTokens;
+import org.whitesborobandboosters.rallyboro.security.SecurityConfig;
+import org.whitesborobandboosters.rallyboro.staffing.DomainException;
+import org.whitesborobandboosters.rallyboro.staffing.EventInvitations;
 import org.whitesborobandboosters.rallyboro.staffing.Models.EventInput;
 import org.whitesborobandboosters.rallyboro.staffing.Models.JobInput;
 import org.whitesborobandboosters.rallyboro.staffing.Models.ShiftInput;
@@ -63,6 +68,7 @@ class AccountsAndOrganizationsTest {
   @Autowired StaffingService staffing;
   @Autowired Access access;
   @Autowired AgentTokens tokens;
+  @Autowired EventInvitations eventInvitations;
   private final ObjectMapper json = new ObjectMapper();
   private static final String PASSWORD = "synthetic-password-only";
   private static final String NEW_PASSWORD = "replacement-synthetic-password";
@@ -545,5 +551,408 @@ class AccountsAndOrganizationsTest {
     assertThat(organizations.audit(owner.actor(), org, 25, 0)).isNotEmpty();
     assertThatThrownBy(() -> organizations.invitations(owner.actor(), org, 1000, 0))
         .hasMessageContaining("page size");
+  }
+
+  private UUID privateEvent(Person owner, UUID org, String title, int capacity) {
+    UUID id = event(owner, org, title);
+    var original = staffing.event(owner.actor(), id);
+    staffing.saveEvent(
+        owner.actor(),
+        new EventInput(
+            id,
+            org,
+            title,
+            "Private event details",
+            "Private hall",
+            original.eventDate(),
+            "UTC",
+            "PRIVATE",
+            false,
+            original.revision()));
+    UUID job =
+        staffing
+            .saveJob(owner.actor(), new JobInput(null, id, "Welcome team", "", "Training required"))
+            .id();
+    for (String[] times :
+        List.of(
+            new String[] {"T09:00:00Z", "T10:00:00Z"}, new String[] {"T09:30:00Z", "T10:30:00Z"})) {
+      staffing.saveShift(
+          owner.actor(),
+          new ShiftInput(
+              null,
+              job,
+              original.eventDate() + times[0],
+              original.eventDate() + times[1],
+              capacity));
+    }
+    var updated = staffing.event(owner.actor(), id);
+    staffing.saveEvent(
+        owner.actor(),
+        new EventInput(
+            id,
+            org,
+            title,
+            updated.description(),
+            updated.location(),
+            updated.eventDate(),
+            "UTC",
+            "PRIVATE",
+            true,
+            updated.revision()));
+    return id;
+  }
+
+  private UUID firstShift(Person owner, UUID event) {
+    return staffing.event(owner.actor(), event).jobs().getFirst().shifts().getFirst().id();
+  }
+
+  private JsonNode acceptEvent(Browser browser, String token) throws Exception {
+    return gql(
+        browser,
+        "mutation($token:String!){acceptEventInvitation(token:$token){id canManage"
+            + " canParticipate}}",
+        Map.of("token", token));
+  }
+
+  private boolean attempt(Runnable action) {
+    try {
+      action.run();
+      return true;
+    } catch (DomainException error) {
+      return false;
+    }
+  }
+
+  private List<Boolean> race(Callable<Boolean> one, Callable<Boolean> two) throws Exception {
+    var barrier = new CyclicBarrier(2);
+    try (var executor = Executors.newFixedThreadPool(2)) {
+      var first =
+          executor.submit(() -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return one.call();
+          });
+      var second =
+          executor.submit(() -> {
+            barrier.await(10, TimeUnit.SECONDS);
+            return two.call();
+          });
+      return List.of(first.get(20, TimeUnit.SECONDS), second.get(20, TimeUnit.SECONDS));
+    }
+  }
+
+  @Test
+  void eventInvitation_ExternalAccount_GrantsOnlyOneEventWithoutOrganizationMembership()
+      throws Exception {
+    var owner = person();
+    var guest = person();
+    var other = person();
+    UUID org = organization(owner);
+    UUID event = privateEvent(owner, org, "Invited private event", 2),
+        unrelated = privateEvent(owner, org, "Unrelated private event", 2);
+    var invitation = eventInvitations.create(owner.actor(), event);
+    assertThat(invitation.token()).hasSize(43);
+    assertThat(
+            db.queryForObject(
+                "SELECT token_hash FROM event_invitation WHERE id=?",
+                String.class,
+                invitation.invitation().id()))
+        .isEqualTo(SecurityConfig.digest(invitation.token()));
+    var anon =
+        gql(
+            browser(),
+            "query($token:String!){eventInvitation(token:$token){title organizationName}}",
+            Map.of("token", invitation.token()));
+    assertThat(anon.at("/errors/0/extensions/code").asText()).isEqualTo("UNAUTHENTICATED");
+    assertThat(anon.toString()).doesNotContain("Invited private event", "Private hall");
+    assertThat(eventInvitations.preview(guest.actor(), invitation.token()).title())
+        .isEqualTo("Invited private event");
+    var accepted = acceptEvent(guest.browser(), invitation.token());
+    assertThat(accepted.has("errors")).isFalse();
+    assertThat(accepted.at("/data/acceptEventInvitation/canParticipate").asBoolean()).isTrue();
+    assertThat(accepted.at("/data/acceptEventInvitation/canManage").asBoolean()).isFalse();
+    assertThat(staffing.viewer(guest.actor()).memberships()).isEmpty();
+    assertThat(
+            db.queryForObject(
+                "SELECT count(*) FROM event_manager WHERE user_id=?", Integer.class, guest.id()))
+        .isZero();
+    assertThat(eventInvitations.accept(guest.actor(), invitation.token()).id()).isEqualTo(event);
+    assertThatThrownBy(() -> eventInvitations.accept(other.actor(), invitation.token()))
+        .isInstanceOf(DomainException.class);
+    assertThat(staffing.invitedEvents(guest.actor(), 12, 0).items())
+        .extracting(e -> e.id())
+        .containsExactly(event);
+    assertThatThrownBy(() -> staffing.event(guest.actor(), unrelated))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> staffing.events(guest.actor(), org, 12, 0))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> staffing.coverage(guest.actor(), event, 25, 0))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> staffing.members(guest.actor(), org, 25, 0))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.create(guest.actor(), event))
+        .isInstanceOf(DomainException.class);
+    assertThat(staffing.assignmentCandidates(owner.actor(), event, 100, 0))
+        .extracting(p -> p.id())
+        .contains(guest.id(), owner.id());
+    assertThat(staffing.assignmentCandidates(owner.actor(), unrelated, 100, 0))
+        .extracting(p -> p.id())
+        .doesNotContain(guest.id());
+  }
+
+  @Test
+  void signup_InvitedAttendees_EnforcesCapacityOverlapAndRetryReceipts() throws Exception {
+    var owner = person();
+    var first = person();
+    var second = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Capacity test", 1);
+    for (var user : List.of(first, second))
+      eventInvitations.accept(user.actor(), eventInvitations.create(owner.actor(), event).token());
+    var shifts = staffing.event(owner.actor(), event).jobs().getFirst().shifts();
+    UUID request = UUID.randomUUID();
+    var booked = staffing.signup(first.actor(), shifts.getFirst().id(), first.id(), request, false);
+    assertThat(
+            staffing.signup(first.actor(), shifts.getFirst().id(), first.id(), request, false).id())
+        .isEqualTo(booked.id());
+    assertThatThrownBy(() ->
+            staffing.signup(
+                second.actor(), shifts.getFirst().id(), second.id(), UUID.randomUUID(), false))
+        .isInstanceOf(DomainException.class)
+        .hasMessageContaining("full");
+    assertThatThrownBy(() ->
+            staffing.signup(
+                first.actor(), shifts.getLast().id(), first.id(), UUID.randomUUID(), false))
+        .isInstanceOf(DomainException.class)
+        .hasMessageContaining("already have a shift");
+    var assigned =
+        staffing.signup(owner.actor(), shifts.getLast().id(), second.id(), UUID.randomUUID(), true);
+    assertThat(assigned.status()).isEqualTo("CONFIRMED");
+  }
+
+  @Test
+  void removeEventAttendee_ExistingBooking_BlocksNewSignupWithoutDeletingHistory()
+      throws Exception {
+    var owner = person();
+    var guest = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Revocable attendee", 2);
+    var invitation = eventInvitations.create(owner.actor(), event);
+    eventInvitations.accept(guest.actor(), invitation.token());
+    var booked =
+        staffing.signup(
+            guest.actor(), firstShift(owner, event), guest.id(), UUID.randomUUID(), false);
+    eventInvitations.remove(owner.actor(), event, guest.id());
+    assertThat(staffing.event(guest.actor(), event).canParticipate()).isFalse();
+    assertThat(staffing.invitedEvents(guest.actor(), 12, 0).total()).isZero();
+    assertThat(staffing.coverage(owner.actor(), event, 25, 0)).hasSize(1);
+    assertThatThrownBy(() -> eventInvitations.accept(guest.actor(), invitation.token()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() ->
+            staffing.signup(
+                guest.actor(), booked.shift().id(), guest.id(), UUID.randomUUID(), false))
+        .isInstanceOf(DomainException.class);
+    assertThat(staffing.cancel(guest.actor(), booked.id(), false).status()).isEqualTo("CANCELLED");
+    assertThat(staffing.myRegistrations(guest.actor(), 25, 0)).hasSize(1);
+    assertThat(staffing.event(guest.actor(), event).canParticipate()).isFalse();
+  }
+
+  @Test
+  void eventInvitation_ExpiredRevokedHiddenOrClosed_RespectsVisibilityAndSignupState()
+      throws Exception {
+    var owner = person();
+    var guest = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Invitation state", 2);
+    var revoked = eventInvitations.create(owner.actor(), event);
+    eventInvitations.revoke(owner.actor(), event, revoked.invitation().id());
+    assertThatThrownBy(() -> eventInvitations.accept(guest.actor(), revoked.token()))
+        .isInstanceOf(DomainException.class);
+    var expired = eventInvitations.create(owner.actor(), event);
+    db.update(
+        "UPDATE event_invitation SET expires_at=now()-interval '1 second' WHERE id=?",
+        expired.invitation().id());
+    assertThatThrownBy(() -> eventInvitations.preview(guest.actor(), expired.token()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.accept(guest.actor(), expired.token()))
+        .isInstanceOf(DomainException.class);
+    var hidden = eventInvitations.create(owner.actor(), event);
+    db.update("UPDATE event SET visibility='HIDDEN',signup_open=false WHERE id=?", event);
+    assertThatThrownBy(() -> eventInvitations.create(owner.actor(), event))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.preview(guest.actor(), hidden.token()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.accept(guest.actor(), hidden.token()))
+        .isInstanceOf(DomainException.class);
+    db.update("UPDATE event SET visibility='PRIVATE' WHERE id=?", event);
+    eventInvitations.accept(guest.actor(), hidden.token());
+    assertThat(staffing.event(guest.actor(), event).signupOpen()).isFalse();
+    assertThatThrownBy(() ->
+            staffing.signup(
+                guest.actor(), firstShift(owner, event), guest.id(), UUID.randomUUID(), false))
+        .isInstanceOf(DomainException.class)
+        .hasMessageContaining("closed");
+    db.update("UPDATE event SET visibility='HIDDEN' WHERE id=?", event);
+    assertThat(staffing.invitedEvents(guest.actor(), 12, 0).total()).isZero();
+    assertThatThrownBy(() -> staffing.event(guest.actor(), event))
+        .isInstanceOf(DomainException.class);
+  }
+
+  @Test
+  void eventInvitation_IssuerAuthorityRemovedThenRestored_DoesNotRevivePendingLinks()
+      throws Exception {
+    var owner = person();
+    var manager = person();
+    var guest = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Scoped manager", 2);
+    organizations.accept(
+        manager.actor(), organizations.invite(owner.actor(), org, false, false, event).token());
+    var invitation = eventInvitations.create(manager.actor(), event);
+    organizations.eventManager(owner.actor(), event, manager.id(), false);
+    organizations.eventManager(owner.actor(), event, manager.id(), true);
+    assertThatThrownBy(() -> eventInvitations.accept(guest.actor(), invitation.token()))
+        .isInstanceOf(DomainException.class);
+    assertThat(
+            db.queryForObject(
+                "SELECT revoked FROM event_invitation WHERE id=?",
+                Boolean.class,
+                invitation.invitation().id()))
+        .isTrue();
+    var accepted = eventInvitations.create(manager.actor(), event);
+    eventInvitations.accept(guest.actor(), accepted.token());
+    var unused = eventInvitations.create(manager.actor(), event);
+    organizations.membership(owner.actor(), org, manager.id(), false, false, true);
+    assertThatThrownBy(() -> eventInvitations.preview(guest.actor(), unused.token()))
+        .isInstanceOf(DomainException.class);
+    assertThat(staffing.event(guest.actor(), event).canParticipate()).isTrue();
+  }
+
+  @Test
+  void eventInvitation_OrganizationOrganizerDemoted_RegrantDoesNotResurrectInvitation()
+      throws Exception {
+    var owner = person();
+    var manager = person();
+    var guest = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Organizer permissions", 2);
+    organizations.accept(
+        manager.actor(), organizations.invite(owner.actor(), org, false, true, null).token());
+    var invitation = eventInvitations.create(manager.actor(), event);
+    organizations.membership(owner.actor(), org, manager.id(), false, false, false);
+    organizations.membership(owner.actor(), org, manager.id(), false, true, false);
+    assertThatThrownBy(() -> eventInvitations.accept(guest.actor(), invitation.token()))
+        .isInstanceOf(DomainException.class);
+  }
+
+  @Test
+  void eventInvitation_ExistingMember_DoesNotCreateIndependentAttendeeGrant() throws Exception {
+    var owner = person();
+    var member = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Existing membership", 2);
+    organizations.accept(
+        member.actor(), organizations.invite(owner.actor(), org, false, false, null).token());
+    var invitation = eventInvitations.create(owner.actor(), event);
+    eventInvitations.accept(member.actor(), invitation.token());
+    assertThat(eventInvitations.attendees(owner.actor(), event, 25, 0)).isEmpty();
+    organizations.membership(owner.actor(), org, member.id(), false, false, true);
+    assertThatThrownBy(() -> eventInvitations.accept(member.actor(), invitation.token()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> staffing.event(member.actor(), event))
+        .isInstanceOf(DomainException.class);
+  }
+
+  @Test
+  void acceptEventInvitation_ConcurrentAccounts_OnlyOneAccountReceivesGrant() throws Exception {
+    var owner = person();
+    var one = person();
+    var two = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Single use", 2);
+    var invitation = eventInvitations.create(owner.actor(), event);
+    assertThat(
+            race(
+                () -> attempt(() -> eventInvitations.accept(one.actor(), invitation.token())),
+                () -> attempt(() -> eventInvitations.accept(two.actor(), invitation.token()))))
+        .containsExactlyInAnyOrder(true, false);
+    assertThat(
+            db.queryForObject(
+                "SELECT count(*) FROM event_attendee WHERE event_id=?", Integer.class, event))
+        .isEqualTo(1);
+  }
+
+  @Test
+  void acceptEventInvitation_ConcurrentAuthorityLoss_SerializesGrantWithPermissionChange()
+      throws Exception {
+    var owner = person();
+    var manager = person();
+    var guest = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Permission race", 2);
+    organizations.accept(
+        manager.actor(), organizations.invite(owner.actor(), org, false, false, event).token());
+    var invitation = eventInvitations.create(manager.actor(), event);
+    var result =
+        race(
+            () -> attempt(() -> eventInvitations.accept(guest.actor(), invitation.token())),
+            () ->
+                attempt(
+                    () -> organizations.eventManager(owner.actor(), event, manager.id(), false)));
+    assertThat(result.getLast()).isTrue();
+    assertThat(staffing.invitedEvents(guest.actor(), 12, 0).total())
+        .isEqualTo(result.getFirst() ? 1 : 0);
+    assertThatThrownBy(() -> eventInvitations.accept(owner.actor(), invitation.token()))
+        .isInstanceOf(DomainException.class);
+  }
+
+  @Test
+  void removeEventAttendee_ConcurrentSignup_SerializesAccessButPreservesCompletedBooking()
+      throws Exception {
+    var owner = person();
+    var guest = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Signup removal race", 2);
+    eventInvitations.accept(guest.actor(), eventInvitations.create(owner.actor(), event).token());
+    UUID shift = firstShift(owner, event);
+    var result =
+        race(
+            () ->
+                attempt(() ->
+                    staffing.signup(guest.actor(), shift, guest.id(), UUID.randomUUID(), false)),
+            () -> attempt(() -> eventInvitations.remove(owner.actor(), event, guest.id())));
+    assertThat(result.getLast()).isTrue();
+    assertThat(staffing.myRegistrations(guest.actor(), 25, 0)).hasSize(result.getFirst() ? 1 : 0);
+    assertThat(staffing.invitedEvents(guest.actor(), 12, 0).total()).isZero();
+    assertThatThrownBy(
+            () -> staffing.signup(guest.actor(), shift, guest.id(), UUID.randomUUID(), false))
+        .isInstanceOf(DomainException.class);
+  }
+
+  @Test
+  void eventInvitation_AgentsAndInvalidPaging_CannotAdministerTransferableAccess()
+      throws Exception {
+    var owner = person();
+    var guest = person();
+    UUID org = organization(owner), event = privateEvent(owner, org, "Agent boundaries", 2);
+    var invitation = eventInvitations.create(owner.actor(), event);
+    Actor agent = new Actor(owner.id(), org, true, true);
+    assertThatThrownBy(() -> eventInvitations.create(agent, event))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.preview(agent, invitation.token()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.accept(agent, invitation.token()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.list(agent, event, 25, 0))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.revoke(agent, event, invitation.invitation().id()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.remove(agent, event, guest.id()))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> eventInvitations.list(owner.actor(), event, 0, 0))
+        .isInstanceOf(DomainException.class);
+    assertThatThrownBy(() -> staffing.invitedEvents(guest.actor(), 12, 10001))
+        .isInstanceOf(DomainException.class);
+    eventInvitations.accept(guest.actor(), invitation.token());
+    assertThatThrownBy(
+            () -> staffing.event(new Actor(guest.id(), UUID.randomUUID(), true, true), event))
+        .isInstanceOf(DomainException.class);
+    assertThat(
+            gql(
+                    owner.browser(),
+                    "query($id:ID!){eventInvitations(eventId:$id){token}}",
+                    Map.of("id", event.toString()))
+                .has("errors"))
+        .isTrue();
   }
 }

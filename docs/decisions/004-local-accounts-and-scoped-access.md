@@ -6,6 +6,8 @@ title: Local accounts and scoped access
 
 November 28, 2026 · Phase 3, first implementation slice · Issue #20
 
+Follow-on: [decision 007](007-private-event-attendee-invitations.md) adds event-specific attendee invitations and participation without organization membership. The original delivery boundary below remains historical.
+
 ## Delivery boundary
 
 Deliver local account registration/login, password change and offline recovery, self-service organization creation, organization membership/permission management, event-specific organizer grants, and shareable invitations. The business API remains GraphQL; Spring Security manages browser login/logout and CSRF. No external identity or email provider is required. Keep the controlled tailnet deployment and existing pilot records working.

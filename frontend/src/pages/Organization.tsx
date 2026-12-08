@@ -230,7 +230,7 @@ export function Organization() {
                       confirm(
                         "Remove " +
                           person.displayName +
-                          " from this organization?",
+                          " from this organization? Separately accepted event invitations and existing registrations remain.",
                       )
                     )
                       void run(async () => {

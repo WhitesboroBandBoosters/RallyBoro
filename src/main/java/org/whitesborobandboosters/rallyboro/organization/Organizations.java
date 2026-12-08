@@ -21,6 +21,7 @@ import org.whitesborobandboosters.rallyboro.security.Access.Actor;
 import org.whitesborobandboosters.rallyboro.security.Accounts;
 import org.whitesborobandboosters.rallyboro.security.SecurityConfig;
 import org.whitesborobandboosters.rallyboro.staffing.DomainException;
+import org.whitesborobandboosters.rallyboro.staffing.EventInvitations;
 import org.whitesborobandboosters.rallyboro.staffing.Models.Member;
 
 @Service
@@ -28,10 +29,13 @@ import org.whitesborobandboosters.rallyboro.staffing.Models.Member;
 public class Organizations {
   private final PersistenceRepositories data;
   private final Access access;
+  private final EventInvitations eventInvitations;
 
-  public Organizations(PersistenceRepositories data, Access access) {
+  public Organizations(
+      PersistenceRepositories data, Access access, EventInvitations eventInvitations) {
     this.data = data;
     this.access = access;
+    this.eventInvitations = eventInvitations;
   }
 
   public record OrganizationData(UUID id, String name) {}
@@ -276,6 +280,7 @@ public class Organizations {
       member.setCanOrganize(organize);
       member.setRole(manage || organize ? "ORGANIZER" : "VOLUNTEER");
     }
+    eventInvitations.invalidateIssuer(org, user);
     audit(actor, org, remove ? "MEMBER_REMOVED" : "PERMISSIONS_CHANGED", user);
     return true;
   }
@@ -300,6 +305,7 @@ public class Organizations {
     if (enabled) {
       if (!data.managers().existsById(key)) data.managers().persist(new EventManagerEntity(key));
     } else data.managers().deleteById(key);
+    eventInvitations.invalidateIssuer(org, user);
     audit(actor, org, enabled ? "EVENT_MANAGER_GRANTED" : "EVENT_MANAGER_REMOVED", user);
     return true;
   }

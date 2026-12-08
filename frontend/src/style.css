@@ -766,3 +766,7 @@ button:focus-visible {
   padding: 1rem;
   text-align: center;
 }
+
+.event-access-details {
+  padding-top: 1rem;
+}

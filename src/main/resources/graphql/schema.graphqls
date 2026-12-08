@@ -7,6 +7,11 @@ type Query {
   publicEvent(id: ID!): PublicEvent!
   events(organizationId: ID!, first: Int! = 25, offset: Int! = 0): EventPage!
   event(id: ID!): Event!
+  invitedEvents(first: Int! = 12, offset: Int! = 0): EventPage!
+  eventInvitation(token: String!): EventInvitation!
+  eventInvitations(eventId: ID!, first: Int! = 25, offset: Int! = 0): [EventInvitation!]!
+  eventAttendees(eventId: ID!, first: Int! = 25, offset: Int! = 0): [AssignmentCandidate!]!
+  assignmentCandidates(eventId: ID!, first: Int! = 100, offset: Int! = 0): [AssignmentCandidate!]!
   signupGuidance(eventId: ID!): [SignupGuidance!]!
   myRegistrations(first: Int! = 50, offset: Int! = 0): [Registration!]!
   coverage(eventId: ID!, first: Int! = 100, offset: Int! = 0): [Registration!]!
@@ -29,6 +34,10 @@ type Mutation {
   setMembershipPermissions(organizationId: ID!, userId: ID!, canManage: Boolean!, canOrganize: Boolean!): Boolean!
   removeMember(organizationId: ID!, userId: ID!): Boolean!
   setEventManager(eventId: ID!, userId: ID!, enabled: Boolean!): Boolean!
+  createEventInvitation(eventId: ID!): EventInvitationGrant!
+  acceptEventInvitation(token: String!): Event!
+  revokeEventInvitation(eventId: ID!, id: ID!): Boolean!
+  removeEventAttendee(eventId: ID!, userId: ID!): Boolean!
   saveEvent(input: EventInput!): Event!
   saveJob(input: JobInput!): Job!
   saveShift(input: ShiftInput!): Shift!
@@ -47,8 +56,8 @@ enum Visibility { HIDDEN PRIVATE PUBLIC }
 enum RegistrationStatus { CONFIRMED CANCELLED }
 type EventPage { items: [Event!]!, total: Int! }
 type Event {
-  id: ID!, organizationId: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!,
-  visibility: Visibility!, signupOpen: Boolean!, revision: Int!, canManage: Boolean!, latitude: Float, longitude: Float, discoverable: Boolean!, jobs: [Job!]!
+  id: ID!, organizationId: ID!, organizationName: String!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!,
+  visibility: Visibility!, signupOpen: Boolean!, revision: Int!, canManage: Boolean!, canParticipate: Boolean!, latitude: Float, longitude: Float, discoverable: Boolean!, jobs: [Job!]!
 }
 type Job { id: ID!, eventId: ID!, name: String!, description: String!, eligibility: String!, shifts: [Shift!]! }
 type Shift { id: ID!, jobId: ID!, startsAt: String!, endsAt: String!, capacity: Int!, filled: Int!, remaining: Int! }
@@ -76,3 +85,7 @@ input PublicSearchInput { fromDate: String!, throughDate: String!, latitude: Flo
 type PublicEventPage { items: [PublicEventSummary!]!, total: Int! }
 type PublicEventSummary { id: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!, organizationName: String!, signupOpen: Boolean!, distanceKm: Float }
 type PublicEvent { id: ID!, organizationId: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!, organizationName: String!, signupOpen: Boolean!, jobs: [Job!]! }
+
+type AssignmentCandidate { id: ID!, displayName: String! }
+type EventInvitation { id: ID!, eventId: ID!, title: String!, description: String!, location: String!, eventDate: String!, timezone: String!, organizationName: String!, signupOpen: Boolean!, expiresAt: String!, status: String! }
+type EventInvitationGrant { token: String!, invitation: EventInvitation! }

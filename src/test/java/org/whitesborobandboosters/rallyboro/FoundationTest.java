@@ -56,7 +56,7 @@ class FoundationTest {
     assertThat(
             jdbc.queryForObject(
                 "SELECT count(*) FROM flyway_schema_history WHERE success", Integer.class))
-        .isEqualTo(5);
+        .isEqualTo(6);
   }
 
   @Test

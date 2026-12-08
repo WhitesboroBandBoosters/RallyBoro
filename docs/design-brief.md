@@ -69,7 +69,7 @@ For example, a group could establish a recurring food-distribution series from a
 
 The following captures product direction. Delivery boundaries are still being negotiated.
 
-The first phase-3 implementation slice adds local username/password accounts and offline recovery without an external provider, stable account IDs with separate identity mappings for later OIDC linking, self-service organizations, scoped permissions, and shareable invitations. See [decision 004](decisions/004-local-accounts-and-scoped-access.md). An optional phase-3 slice adds public browsing and proximity discovery, disabled by default; see [decision 006](decisions/006-public-event-discovery.md). Guest participation, dependent management, contact disclosure, and delivery channels remain separate follow-ups.
+The first phase-3 implementation slice adds local username/password accounts and offline recovery without an external provider, stable account IDs with separate identity mappings for later OIDC linking, self-service organizations, scoped permissions, and shareable invitations. See [decision 004](decisions/004-local-accounts-and-scoped-access.md). An optional phase-3 slice adds public browsing and proximity discovery, disabled by default; see [decision 006](decisions/006-public-event-discovery.md). Private-event attendee invitations now support account-based participation without organization membership or management grants; see [decision 007](decisions/007-private-event-attendee-invitations.md). Guest participation/recovery is the next private-participation follow-up. Dependent management, contact disclosure, and delivery channels remain separate follow-ups.
 
 | Area | Requested support | Decisions still needed |
 | --- | --- | --- |

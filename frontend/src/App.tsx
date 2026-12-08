@@ -21,6 +21,7 @@ import { CreateOrganization } from "./pages/Onboarding";
 import { Invite } from "./pages/Invite";
 import { Organization } from "./pages/Organization";
 import { Discovery, PublicEventView } from "./pages/Discovery";
+import { EventInvite, InvitedEvents } from "./pages/EventAccess";
 import { Account } from "./pages/Account";
 export function App() {
   const navigate = useNavigate();
@@ -120,6 +121,10 @@ export function App() {
     });
     bump((v) => v + 1);
   }
+  function acceptedEvent(id: string) {
+    navigate(`/events/${id}`, { replace: true });
+    bump((v) => v + 1);
+  }
   function joined(id: string) {
     setSelected(id);
     navigate("/", { replace: true });
@@ -138,6 +143,9 @@ export function App() {
                 Browse public events
               </Link>
             )}
+            <Link className="button" to="/invited-events">
+              Invited events
+            </Link>
             <Link className="button" to="/my-registrations">
               My registrations
             </Link>
@@ -149,6 +157,11 @@ export function App() {
         </div>
         <Routes>
           <Route path="/events/:id" element={<EventView />} />
+          <Route path="/invited-events" element={<InvitedEvents />} />
+          <Route
+            path="/event-invite/:token"
+            element={<EventInvite onAccepted={acceptedEvent} />}
+          />
           <Route path="/my-registrations" element={<Registrations />} />
           <Route
             path="/invite/:token"
@@ -218,6 +231,7 @@ export function App() {
             {discoveryEnabled && (
               <NavLink to="/discover">Browse public events</NavLink>
             )}
+            <NavLink to="/invited-events">Invited events</NavLink>
             <NavLink to="/my-registrations">
               <span aria-hidden="true">✓</span> My registrations
             </NavLink>
@@ -267,6 +281,11 @@ export function App() {
             <Route path="/events" element={<EventList />} />
             <Route path="/events/new" element={<EventEditor />} />
             <Route path="/events/:id" element={<EventView />} />
+            <Route path="/invited-events" element={<InvitedEvents />} />
+            <Route
+              path="/event-invite/:token"
+              element={<EventInvite onAccepted={acceptedEvent} />}
+            />
             <Route path="/events/:id/edit" element={<EventEditor />} />
             <Route path="/my-registrations" element={<Registrations />} />
             <Route path="/settings" element={<Settings />} />

@@ -11,3 +11,5 @@ December 7, 2026. Phase 3's next slice provides public browsing and proximity se
 - Public event details show jobs, shifts, and availability without participant identities. Members can open the existing signed-in staffing page to register; others are told that an organization invitation is currently required. Closed events remain browsable. Public browsing does not confer organization membership or staffing permissions, and scoped agent tokens gain no private access through these queries.
 
 City/ZIP/address search and a more convenient location picker remain future enhancements. Existing pilot events remain private/hidden and unlisted. Automated verification runs only against disposable databases/applications.
+
+Follow-on: [decision 007](007-private-event-attendee-invitations.md) adds account-based attendee invitations as another participation path. Accepted attendees can open signup without organization membership; the discovery flag and public/private visibility rules above remain unchanged.

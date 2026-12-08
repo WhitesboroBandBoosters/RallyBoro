@@ -24,7 +24,9 @@ An authenticated browser user can create a scoped seven-day agent token under Ac
 | Own identity | `viewer` (own identity and memberships) |
 | Events | `events`, `event`, `saveEvent` |
 | Staffing structure | `saveJob`, `saveShift` |
-| Participation | `signupGuidance`, `signup`, `myRegistrations`, `cancelRegistration` |
+| Participation | `signupGuidance`, `signup`, `myRegistrations`, `cancelRegistration`, `invitedEvents` |
+| Event attendee invitations | `createEventInvitation`, `eventInvitation`, `acceptEventInvitation`, `eventInvitations`, `revokeEventInvitation`, `eventAttendees`, `removeEventAttendee` (browser sessions only) |
+| Assignment candidates | `assignmentCandidates` (authorized event managers, including scoped agents) |
 | Organizer management | `members`, `coverage`, `assignVolunteer`, `removeAssignment` |
 | Agent credentials | `agentTokens`, `createAgentToken`, `revokeAgentToken` (browser session only) |
 
@@ -62,7 +64,7 @@ See [pilot decisions](decisions/003-staffing-pilot.md) for event visibility, edi
 
 ## Public event browsing and proximity search
 
-`publicEvents(input: PublicSearchInput!, first: Int = 12, offset: Int = 0)` returns only PUBLIC events explicitly opted into discovery. `publicEvent(id: ID!)` also permits PUBLIC unlisted links. Neither query requires login or exposes participant identities; missing/private/hidden detail returns the same `NOT_FOUND` response. Cookie clients still obtain CSRF from `/auth/csrf`. Existing authenticated staffing and signup checks remain unchanged.
+`publicEvents(input: PublicSearchInput!, first: Int = 12, offset: Int = 0)` returns only PUBLIC events explicitly opted into discovery. `publicEvent(id: ID!)` also permits PUBLIC unlisted links. Neither query requires login or exposes participant identities; missing/private/hidden detail returns the same `NOT_FOUND` response. Cookie clients still obtain CSRF from `/auth/csrf`. Existing staffing checks remain; signup now accepts organization membership or an accepted event-attendee grant.
 
 ```graphql
 query Nearby($input: PublicSearchInput!, $offset: Int!) {
@@ -80,3 +82,15 @@ For example, pass `input: {fromDate: "2026-12-07", throughDate: "2027-03-07", la
 `/discover` and `/public/events/:id` are anonymous responsive UI routes. When discovery is enabled, the signed-out root opens discovery; `/login` and protected event links continue to support account login. There is no geocoding service, map, or cross-deployment directory.
 
 The deployment flag `RALLYBORO_PUBLIC_DISCOVERY` defaults to false. `appInfo.publicDiscoveryEnabled` reports its effective value. Disabled `publicEvents` calls return `FEATURE_DISABLED` without querying results/counts; public link detail remains available independently of the discovery flag. Clients must hide/disable discovery controls according to this capability. This is not a switch that makes a PUBLIC event private.
+
+## Private-event attendee invitations
+
+[Decision 007](decisions/007-private-event-attendee-invitations.md) adds participation in one event without organization membership or management authority. An event manager calls `createEventInvitation(eventId)` in a browser session; it returns a one-time token and non-secret metadata. Share `/event-invite/:token` privately. No phone/email is required. Signed-out preview is denied; after sign-in, `eventInvitation(token)` previews the event and `acceptEventInvitation(token)` explicitly accepts. Acceptance reserves no shift. The original organization invitation API continues to grant membership/management; these APIs do not.
+
+`invitedEvents(first, offset)` pages the caller's visible attendee-granted events; HIDDEN events and grants for other users are excluded from both results and total. `Event.organizationName` identifies the hosting organization across workspace contexts. `Event.canParticipate` reports current membership/attendee entitlement and visibility; clients should use it for signup controls. Authoritative checks still run after the event lock. An account with no memberships can use invited events, authorized event links, and personal registrations.
+
+Managers page `eventInvitations` and `eventAttendees` and can `revokeEventInvitation(eventId,id)` for an unused link or `removeEventAttendee(eventId,userId)` for accepted event access. These are browser-session operations. Removing access preserves existing bookings/history and self-cancellation; remove assignments separately when needed. `assignmentCandidates(eventId,first,offset)` returns organization members plus event attendees, with IDs/display names only and no duplicates; only event managers can call it. Organizer assignment follows the same entitlement, capacity, and overlap rules as self-signup.
+
+Links expire in seven days, are single-use, and store only token hashes. Only the current entitled accepting account can retry an accepted token; it cannot restore removed access. Unused invitations become permanently revoked when the issuing manager loses authority, even if later regranted. HIDDEN events block invitation creation/preview/acceptance and signup. Closed visible events may accept invitations for later signup. Existing organization membership is an independent access path; accepting an event invite as an organization member adds no redundant attendee grant. Previously accepted attendee grants remain independent if that person later joins/leaves the organization.
+
+All lists use bounded first 1–100/offset 0–10000. Event invitations have a 100-outstanding limit; list/audit responses omit tokens. Current UI assignment candidates remain limited to the first 100 eligible people. Agent access to authorized staffing remains supported, but invitation/access administration requires a browser session; no new event-scoped token system is introduced. Never log invitation variables/URLs or publish them in screenshots/issues.

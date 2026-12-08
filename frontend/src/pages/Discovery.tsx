@@ -275,19 +275,17 @@ export function PublicEventView({
               <p className="event-description">{event.description}</p>
               <p>
                 {event.signupOpen
-                  ? "Signup is open to organization members."
+                  ? "Signup is open to organization members and invited attendees."
                   : "Volunteer signup is closed."}
               </p>
-              {viewer?.memberships.some(
-                (m) => m.organizationId === event.organizationId,
-              ) ? (
+              {viewer ? (
                 <Link className="button primary" to={`/events/${event.id}`}>
                   Open signup
                 </Link>
               ) : (
                 <>
                   <p>
-                    Ask the organizer for an organization invitation to
+                    Ask the organizer for an event or organization invitation to
                     participate.
                   </p>
                   {!viewer && (

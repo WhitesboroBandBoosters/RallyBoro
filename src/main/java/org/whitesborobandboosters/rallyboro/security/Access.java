@@ -9,6 +9,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.whitesborobandboosters.rallyboro.persistence.EventAttendeeId;
 import org.whitesborobandboosters.rallyboro.persistence.EventManagerId;
 import org.whitesborobandboosters.rallyboro.persistence.ExternalIdentityId;
 import org.whitesborobandboosters.rallyboro.persistence.MembershipId;
@@ -57,6 +58,12 @@ public class Access {
   public boolean member(Actor actor, UUID org) {
     return (actor.organizationId() == null || actor.organizationId().equals(org))
         && data.memberships().existsById(new MembershipId(actor.id(), org));
+  }
+
+  public boolean participate(Actor actor, UUID event, UUID org) {
+    return (actor.organizationId() == null || actor.organizationId().equals(org))
+        && (member(actor, org)
+            || data.attendees().existsById(new EventAttendeeId(event, actor.id())));
   }
 
   public boolean organizer(Actor actor, UUID org) {

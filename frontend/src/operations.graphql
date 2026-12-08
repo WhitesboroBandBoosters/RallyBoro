@@ -1,6 +1,6 @@
 fragment Slot on Shift {id jobId startsAt endsAt capacity filled remaining}
 fragment JobFields on Job {id eventId name description eligibility shifts {...Slot}}
-fragment EventFields on Event {id organizationId title description location eventDate timezone visibility signupOpen revision canManage latitude longitude discoverable jobs {...JobFields}}
+fragment EventFields on Event {id organizationId organizationName title description location eventDate timezone visibility signupOpen revision canManage canParticipate latitude longitude discoverable jobs {...JobFields}}
 fragment RegistrationFields on Registration {id status participantName event {...EventFields} shift {...Slot}}
 query Viewer {viewer {id displayName memberships {organizationId organizationName canManage canOrganize}}}
 query Events($organizationId:ID!,$offset:Int!) {events(organizationId:$organizationId,first:12,offset:$offset){total items {...EventFields}}}
@@ -42,3 +42,14 @@ query PublicEvents($input:PublicSearchInput!,$offset:Int!) {publicEvents(input:$
 query PublicEvent($id:ID!) {publicEvent(id:$id){id organizationId title description location eventDate timezone organizationName signupOpen jobs{...JobFields}}}
 
 query AppInfo {appInfo {publicDiscoveryEnabled}}
+
+fragment EventInvitationFields on EventInvitation {id eventId title description location eventDate timezone organizationName signupOpen expiresAt status}
+mutation CreateEventInvitation($eventId:ID!) {createEventInvitation(eventId:$eventId){token invitation{...EventInvitationFields}}}
+query EventInvitation($token:String!) {eventInvitation(token:$token){...EventInvitationFields}}
+mutation AcceptEventInvitation($token:String!) {acceptEventInvitation(token:$token){id}}
+query EventInvitations($eventId:ID!,$offset:Int!) {eventInvitations(eventId:$eventId,first:25,offset:$offset){...EventInvitationFields}}
+mutation RevokeEventInvitation($eventId:ID!,$id:ID!) {revokeEventInvitation(eventId:$eventId,id:$id)}
+query EventAttendees($eventId:ID!,$offset:Int!) {eventAttendees(eventId:$eventId,first:25,offset:$offset){id displayName}}
+mutation RemoveEventAttendee($eventId:ID!,$userId:ID!) {removeEventAttendee(eventId:$eventId,userId:$userId)}
+query InvitedEvents($offset:Int!) {invitedEvents(first:12,offset:$offset){total items{...EventFields}}}
+query AssignmentCandidates($eventId:ID!) {assignmentCandidates(eventId:$eventId,first:100,offset:0){id displayName}}
